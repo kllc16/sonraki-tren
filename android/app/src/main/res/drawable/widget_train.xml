@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yukarıdan tren; camı ve tavan çizgileri deliktir, kartın rengi görünür -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="40dp" android:viewportWidth="20" android:viewportHeight="40">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M9,0h2a9,9 0,0 1,9 9v22a9,9 0,0 1,-9 9h-2a9,9 0,0 1,-9 -9v-22a9,9 0,0 1,9 -9zM7,5a3,3 0,0 0,0 6h6a3,3 0,0 0,0 -6zM5,17.5v2h10v-2zM5,24v2h10v-2zM5,30.5v2h10v-2z" />
+</vector>

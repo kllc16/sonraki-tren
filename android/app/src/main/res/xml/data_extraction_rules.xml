@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gemini anahtarı telefondan çıkmasın: ne buluta ne yeni telefona. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="gemini.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="gemini.xml" />
+    </device-transfer>
+</data-extraction-rules>

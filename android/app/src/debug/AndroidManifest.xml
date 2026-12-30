@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Yalnızca geliştirme sürümü: telefondaki testlerin sahte sunucusu şifresiz konuşur -->
+    <application android:networkSecurityConfig="@xml/debug_network" />
+</manifest>

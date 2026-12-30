@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Packages and signing keys
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local tooling
+.claude/

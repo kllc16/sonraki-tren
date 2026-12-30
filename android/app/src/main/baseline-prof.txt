@@ -1,0 +1,3 @@
+# Uygulamanın kendi kodu kurulumdan sonra önceden derlenir; ilk açılışlar da akıcı olur.
+Lcom/sonrakitren/app/**;
+HSPLcom/sonrakitren/app/**->**(**)**

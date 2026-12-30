@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Sonraki Tren</string>
+    <string name="widget_description">Sıradaki trene kaç dakika kaldığını gösterir. Uygulamada öne aldığın yönler önce gelir.</string>
+    <string name="widget_empty">Tabela ekle</string>
+    <string name="widget_sample_station">Havadurağı</string>
+    <string name="widget_sample_direction">Kayaş yönü</string>
+    <string name="widget_sample_big">8 dk</string>
+    <string name="widget_sample_caption">10:57 treni</string>
+</resources>
