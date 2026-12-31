@@ -13,6 +13,9 @@ val KnownStations =
 /** Hattın iki ucu: yön adı olarak yalnız bunlar geçer. */
 val KnownDirections = listOf("Kayaş", "Sincan")
 
+/** Tarifede başka adla geçen duraklar, [nameKey] ile. */
+private val otherNames = mapOf("eryaman yht" to "Eryaman")
+
 private val turkish = Locale.forLanguageTag("tr")
 private val marks = Regex("\\p{Mn}+")
 
@@ -23,7 +26,7 @@ fun nameKey(name: String): String =
 /** "ozgunes" ya da "KAYAS" yazılınca bilinen adı verir; yoksa yanlış yazım ayrı bir durak sayılırdı. */
 fun properName(name: String, saved: List<String> = emptyList()): String {
   val key = nameKey(name)
-  return (saved + KnownStations).find { nameKey(it) == key } ?: name.trim()
+  return (saved + KnownStations).find { nameKey(it) == key } ?: otherNames[key] ?: name.trim()
 }
 
 /** Ad kutusunun altındaki öneriler: boşken [quick], yazarken başı uyanlar. Ad tamamsa öneri kalmaz. */

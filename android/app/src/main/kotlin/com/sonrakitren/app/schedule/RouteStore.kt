@@ -2,6 +2,8 @@ package com.sonrakitren.app.schedule
 
 import android.content.Context
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Gece 03:00'ten önceki trenler bir önceki günün son seferleri sayılır. */
 private const val SERVICE_DAY_START = 3 * 60
@@ -67,6 +69,11 @@ fun savedRoutes(context: Context): List<Route> = routeStore(context).load().orEm
 
 fun routeStore(context: Context) = RouteStore(context.filesDir.resolve("routes.tsv"))
 
+/** Eski dosyanın yerine tek adımda geçer. File.renameTo, Windows'ta var olan dosyanın üstüne yazmaz ve testler orada kalırdı. */
+internal fun File.replace(old: File) {
+  Files.move(toPath(), old.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+}
+
 /** Kayıtlı yönler: her satırda durak, yön, hafta içi ve hafta sonu saatleri, aralarında sekme. */
 class RouteStore(private val file: File) {
   /** Hiç kayıt yapılmamışsa null. */
@@ -95,6 +102,6 @@ class RouteStore(private val file: File) {
           .joinToString("\t")
       }
     )
-    check(temporary.renameTo(file)) { "Kayıt dosyası yazılamadı" }
+    temporary.replace(file)
   }
 }

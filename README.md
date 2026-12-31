@@ -24,7 +24,9 @@ The interface is in Turkish. The app was designed around the timetable signs of 
 ## Features
 
 - **Photo to timetable.** Reads both directions from one photo, including tilted, rotated and cropped ones. You review the times before saving.
+- **PDF to timetable.** Pick TCDD's weekday and weekend Başkentray PDFs together, then pick your station. Loading a new PDF also refreshes the stations you saved.
 - **Glanceable countdown.** Green, yellow and red show whether you can take your time or need to hurry. The limits are adjustable.
+- **Arrival time.** Pick where you get off to see when each train arrives there. The "Yetişmem gerek" screen tells you the latest train that gets you there by a given time. Both need the PDF timetable.
 - **Walking time.** Set how long it takes to reach a station and its colours follow that instead.
 - **Overview panel.** Pull down to see every direction at once, tap to open one, hold and drag to reorder.
 - **Home screen widget** that updates every minute without waking the phone.
@@ -44,16 +46,20 @@ On the photo used during development, 6 of the 146 departures could not be read 
 
 For layouts the parser cannot handle, there is an optional Gemini fallback. It runs only when you tap it and needs your own API key.
 
+## How the PDF reading works
+
+The text is already in the PDF, so nothing is guessed. PdfBox-Android returns the words with their positions and [`PdfTimetableParser`](android/app/src/main/kotlin/com/sonrakitren/app/scan/PdfTimetableParser.kt) maps rows to stations and columns to trains. If a cell is missing, the station lists differ or a time runs backwards, the file is rejected. The result is stored on the phone as `tarife.json`, so adding another station does not need the PDF again.
+
 ## Privacy
 
 - There is no account and no app server. Timetables are stored on the phone.
-- Photos are read on the device. A photo is sent to Google only if you choose the Gemini fallback, and it is re-encoded first so that location metadata is removed.
+- Photos and PDFs are read on the device. A photo is sent to Google only if you choose the Gemini fallback, and it is re-encoded first so that location metadata is removed.
 - The Gemini key is stored in the app's private storage and excluded from backups.
 - ML Kit may send usage statistics to Google.
 
 ## Built with
 
-Kotlin, Jetpack Compose, ML Kit Text Recognition, RemoteViews (widget), AlarmManager (reminders) and Gradle with R8.
+Kotlin, Jetpack Compose, ML Kit Text Recognition, PdfBox-Android, RemoteViews (widget), AlarmManager (reminders) and Gradle with R8.
 
 ## Build and run
 
@@ -90,10 +96,11 @@ Code comments are in Turkish.
 
 ## Known limitations
 
-- The app shows the timetable you photographed. If the operator changes it, take a new photo.
+- The app shows the timetable you added. If the operator changes it, take a new photo or load the new PDF.
+- PDF reading only knows the layout of TCDD's Başkentray table.
 - Public holidays are not recognised.
 - Signs that list only minutes next to each hour are not read by the on-device parser.
-- Tested on Android 16 only, on a Galaxy S22 Ultra and an emulator.
+- Tested on a Galaxy S22 Ultra and an emulator with Android 16, and on an OPPO Reno4 Lite with Android 12.
 
 ## License
 

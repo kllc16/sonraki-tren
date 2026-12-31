@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,6 +109,12 @@ fun RouteScreen(
   bell: (Departure) -> Bell = { Bell.None },
   onBell: (Departure) -> Unit = {},
   stationColor: Color = StationPalette.first(),
+  /** İnilecek durak; seçilmediyse null. */
+  destination: String? = null,
+  /** Kalkış saatinden varış saatine. */
+  arrivals: Map<String, String> = emptyMap(),
+  /** Durak seçtirir; varış saati bilinmeyen yönde null, düğme görünmez. */
+  onDestination: (() -> Unit)? = null,
 ) {
   val table =
     when (board.table) {
@@ -125,7 +132,7 @@ fun RouteScreen(
   BoxWithConstraints(modifier.fillMaxSize().drawBehind { drawRect(field.value) }) {
     // Yatay ekranda sonraki trenler alta sığmaz, sayının sağında durur.
     val wide = maxWidth > maxHeight
-    val room = maxHeight / LocalDensity.current.fontScale - 30.dp
+    val room = maxHeight / LocalDensity.current.fontScale - 30.dp - (if (onDestination != null) DestinationHeight + 24.dp else 0.dp)
     val following =
       board.following.take(
         when {
@@ -168,10 +175,11 @@ fun RouteScreen(
             else -> "${board.next.time} treni"
           }
         val stop = if (onRail && !running) Modifier.railStop(ink) else Modifier
-        TrainRow(board.next, label, null, bell(board.next), ink, field, { onBell(board.next) }, stop.then(if (onRail) marks.startMark else Modifier))
+        if (onDestination != null) DestinationButton(destination, ink, onDestination)
+        TrainRow(board.next, label, null, arrivals[board.next.time], bell(board.next), ink, field, { onBell(board.next) }, stop.then(if (onRail) marks.startMark else Modifier))
         Column(Modifier.padding(top = if (wide) 0.dp else 12.dp)) {
           following.forEach { train ->
-            TrainRow(train, train.time, train.minutesUntil.asDuration(), bell(train), ink, field, { onBell(train) }, if (onRail) Modifier.railStop(ink) else Modifier)
+            TrainRow(train, train.time, train.minutesUntil.asDuration(), arrivals[train.time], bell(train), ink, field, { onBell(train) }, if (onRail) Modifier.railStop(ink) else Modifier)
           }
         }
       }
@@ -329,6 +337,31 @@ private fun Closed(board: Board.Closed, ink: Color, modifier: Modifier) {
   }
 }
 
+private val DestinationHeight = 48.dp
+
+/** İnilecek durağı gösterir ve değiştirir. */
+@Composable
+private fun DestinationButton(destination: String?, ink: Color, onClick: () -> Unit) {
+  Box(
+    Modifier.heightIn(min = DestinationHeight)
+      .clip(RoundedCornerShape(14.dp))
+      .clickable(onClickLabel = "İneceğin durağı değiştir", role = Role.Button, onClick = onClick)
+      .border(2.dp, ink, RoundedCornerShape(14.dp))
+      .padding(horizontal = 14.dp),
+    contentAlignment = Alignment.CenterStart,
+  ) {
+    Text(
+      if (destination == null) "Nerede ineceksin?" else "İniş: $destination",
+      style = SignText,
+      color = ink,
+      fontSize = 19.sp,
+      fontWeight = FontWeight.Bold,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
 /** Bir trenin satırı. Zili varsa satırın her yerine dokununca o tren için haber kurulur ya da kaldırılır. */
 @Composable
 private fun TrainRow(
@@ -336,6 +369,8 @@ private fun TrainRow(
   label: String,
   /** Sonraki trenlerde kalan süre; ilk trende büyük sayı zaten söylüyor. */
   wait: String?,
+  /** İnilecek durağa varış saati; biliniyorsa sonraki trenlerde kalan sürenin yerine yazılır. */
+  arrival: String?,
   bell: Bell,
   ink: Color,
   field: State<Color>,
@@ -343,7 +378,7 @@ private fun TrainRow(
   modifier: Modifier = Modifier,
 ) {
   val first = wait == null
-  val spokenTrain = if (wait == null) label else "Sonra ${train.time}, $wait"
+  val spokenTrain = (if (wait == null) label else "Sonra ${train.time}, $wait") + (if (arrival == null) "" else ", varış $arrival")
   val touch =
     if (bell == Bell.None) Modifier.clearAndSetSemantics { contentDescription = spokenTrain }
     else
@@ -360,18 +395,20 @@ private fun TrainRow(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(
-      label,
-      if (first) Modifier.weight(1f) else Modifier,
-      style = SignText,
-      color = ink,
-      fontSize = if (first) 31.sp else 28.sp,
-      lineHeight = 34.sp,
-      fontWeight = FontWeight.Bold,
-      maxLines = if (first) 2 else 1,
-    )
+    Column(if (first) Modifier.weight(1f) else Modifier) {
+      Text(
+        label,
+        style = SignText,
+        color = ink,
+        fontSize = if (first) 31.sp else 28.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = if (first) 2 else 1,
+      )
+      if (first && arrival != null) Text("varış $arrival", style = SignText, color = ink, fontSize = 21.sp, lineHeight = 25.sp, maxLines = 1)
+    }
     if (wait != null) {
-      Text(wait, Modifier.weight(1f), style = SignText, color = ink, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(if (arrival == null) wait else "varış $arrival", Modifier.weight(1f), style = SignText, color = ink, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (bell != Bell.None) BellIcon(bell == Bell.On, ink, field)
   }

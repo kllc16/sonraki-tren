@@ -36,7 +36,9 @@ import com.sonrakitren.app.reminder.Reminder
 import com.sonrakitren.app.scan.ScanProblem
 import com.sonrakitren.app.schedule.Route
 import com.sonrakitren.app.schedule.boardAt
+import com.sonrakitren.app.schedule.destinationsOf
 import com.sonrakitren.app.schedule.forWalk
+import com.sonrakitren.app.schedule.isAt
 import com.sonrakitren.app.schedule.stationKey
 import com.sonrakitren.app.ui.EditScreen
 import com.sonrakitren.app.ui.GeminiKeyDialog
@@ -44,9 +46,13 @@ import com.sonrakitren.app.ui.HomeScreen
 import com.sonrakitren.app.ui.ReviewScreen
 import com.sonrakitren.app.ui.RoutePager
 import com.sonrakitren.app.ui.SignTheme
+import com.sonrakitren.app.ui.StationDialog
+import com.sonrakitren.app.ui.StationScreen
 import com.sonrakitren.app.ui.TourScreen
+import com.sonrakitren.app.ui.TripScreen
 import com.sonrakitren.app.ui.rememberNow
 import com.sonrakitren.app.widget.TrainWidget
+import java.time.DayOfWeek
 import java.time.temporal.ChronoUnit
 
 private const val LAST_ROUTE = "last_route"
@@ -56,6 +62,10 @@ class MainActivity : ComponentActivity() {
   private val model: AppViewModel by viewModels()
 
   private val pickPhoto = registerForActivityResult(PickVisualMedia()) { photo -> photo?.let(model::scan) }
+
+  private val pickPdfs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files -> model.importPdfs(files) }
+
+  private fun openPdfPicker() = pickPdfs.launch(arrayOf("application/pdf"))
 
   private val takePhoto =
     registerForActivityResult(ActivityResultContracts.TakePicture()) { taken -> if (taken) model.scan(cameraPhoto()) }
@@ -134,13 +144,15 @@ class MainActivity : ComponentActivity() {
         val now = rememberNow()
         val minute by remember { derivedStateOf { now.value.truncatedTo(ChronoUnit.MINUTES) } }
         var editing by remember { mutableStateOf<Route?>(null) }
+        var planning by rememberSaveable { mutableStateOf(false) }
+        var pickingFor by remember { mutableStateOf<Route?>(null) }
         var askAiKey by remember { mutableStateOf(false) }
         val scan = state.scan
         // Widget'tan ya da bildirimden gelen trenini görmek ister; tanıtım bir sonraki açılışa kalır.
         var showTour by rememberSaveable { mutableStateOf(!preferences.getBoolean(TOUR_SEEN, false) && !intent.hasExtra(ROUTE_ID)) }
         var lightPage by remember { mutableStateOf(false) }
         // Kontrol ve düzenleme ekranları beyazdır; saat ve pil simgeleri üstünde koyu olmalı.
-        val lightScreen = lightPage || scan is ScanState.Review || editing != null || showTour
+        val lightScreen = lightPage || scan is ScanState.Review || scan is ScanState.Stations || planning || editing != null || showTour
         LaunchedEffect(lightScreen) {
           WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = lightScreen
@@ -156,6 +168,9 @@ class MainActivity : ComponentActivity() {
           reminders = state.reminders,
           reminderLead = state.reminderLead,
           onToggleReminder = ::toggleReminder,
+          timetable = state.timetable,
+          destinations = state.destinations,
+          onPickDestination = { pickingFor = it },
           initialRouteId = firstRoute,
           openRouteId = state.openRouteId,
           onRouteOpened = model::routeOpened,
@@ -163,7 +178,7 @@ class MainActivity : ComponentActivity() {
           onLightPage = { lightPage = it },
           onRouteSettled = { route -> preferences.edit { putString(LAST_ROUTE, route.id) } },
           // Üstte başka bir ekran açıkken ekran okuyucu altta kalanları okumasın.
-          modifier = if (scan is ScanState.Review || editing != null || showTour) Modifier.clearAndSetSemantics {} else Modifier,
+          modifier = if (scan is ScanState.Review || scan is ScanState.Stations || planning || editing != null || showTour) Modifier.clearAndSetSemantics {} else Modifier,
         ) { scroll, openRoute ->
           HomeScreen(
             scroll = scroll,
@@ -178,6 +193,10 @@ class MainActivity : ComponentActivity() {
             hasAiKey = state.hasAiKey,
             onForgetAiKey = model::forgetAiKey,
             onPickPhoto = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onPickPdfs = ::openPdfPicker,
+            loadedDays = state.timetable.days,
+            onChooseStation = model::chooseStation,
+            onPlanTrip = { planning = true },
             onOpenRoute = openRoute,
             onEditRoute = { editing = it },
             onMoveRoute = model::move,
@@ -197,6 +216,35 @@ class MainActivity : ComponentActivity() {
             onSave = model::saveScan,
             onCancel = model::closeScan,
             onTryAi = { if (state.hasAiKey) model.scanWithAi() else askAiKey = true },
+          )
+        }
+        if (scan is ScanState.Stations) {
+          StationScreen(scan.timetable, state.routes, onPick = model::addStation, onAddPdf = ::openPdfPicker, onLeave = model::closeScan)
+        }
+        pickingFor?.let { route ->
+          StationDialog(
+            title = "Nerede ineceksin?",
+            stations = remember(route, state.timetable) { state.timetable.destinationsOf(route) },
+            selected = state.destinations[route.id],
+            onPick = { station ->
+              model.setDestination(route.id, station)
+              pickingFor = null
+            },
+            onDismiss = { pickingFor = null },
+            onClear = {
+              model.setDestination(route.id, null)
+              pickingFor = null
+            },
+          )
+        }
+        if (planning) {
+          val route = state.routes.firstOrNull { state.destinations[it.id] != null } ?: state.routes.firstOrNull()
+          TripScreen(
+            timetable = state.timetable,
+            startFrom = route?.let { saved -> state.timetable.stations.find { saved.isAt(it) } },
+            startTo = route?.let { state.destinations[it.id] },
+            isWeekend = minute.dayOfWeek >= DayOfWeek.SATURDAY,
+            onLeave = { planning = false },
           )
         }
         if (askAiKey) {

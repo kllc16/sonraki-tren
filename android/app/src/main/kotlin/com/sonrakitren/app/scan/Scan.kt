@@ -13,6 +13,8 @@ data class ScannedTable(
 enum class ScanProblem {
   NoTimes,
   Unreadable,
+  /** PDF açılamadı ya da içindeki tablo tanınmadı. */
+  BadPdf,
   /** Gemini anahtarı geçersiz, silinmiş ya da kısıtlı. */
   BadKey,
   /** Ücretsiz kullanım sınırı doldu. */

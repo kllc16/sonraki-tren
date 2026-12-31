@@ -12,23 +12,30 @@ import com.sonrakitren.app.reminder.ReminderStore
 import com.sonrakitren.app.reminder.syncReminders
 import com.sonrakitren.app.scan.GeminiClient
 import com.sonrakitren.app.scan.GeminiKeyStore
+import com.sonrakitren.app.scan.PdfReader
 import com.sonrakitren.app.scan.PhotoReader
 import com.sonrakitren.app.scan.ScanException
 import com.sonrakitren.app.scan.ScanProblem
 import com.sonrakitren.app.scan.ScannedTable
 import com.sonrakitren.app.schedule.ColorLimits
 import com.sonrakitren.app.schedule.Days
+import com.sonrakitren.app.schedule.DestinationStore
 import com.sonrakitren.app.schedule.LimitsStore
 import com.sonrakitren.app.schedule.Route
 import com.sonrakitren.app.schedule.StationColorStore
+import com.sonrakitren.app.schedule.Timetable
+import com.sonrakitren.app.schedule.TimetableStore
 import com.sonrakitren.app.schedule.WalkRange
 import com.sonrakitren.app.schedule.WalkStore
 import com.sonrakitren.app.schedule.moved
 import com.sonrakitren.app.schedule.ordered
 import com.sonrakitren.app.schedule.routeStore
+import com.sonrakitren.app.schedule.routesFor
 import com.sonrakitren.app.schedule.savedRoutes
 import com.sonrakitren.app.schedule.stationKey
 import com.sonrakitren.app.schedule.withScanned
+import com.sonrakitren.app.schedule.withTimetable
+import com.sonrakitren.app.schedule.withUpdated
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +54,9 @@ sealed interface ScanState {
 
   /** Tablolar sırayla onaylanır; [station] bir öncekinde yazılan durak adıdır. */
   data class Review(val tables: List<ScannedTable>, val byAi: Boolean = false, val station: String = "") : ScanState
+
+  /** PDF tarifesinden durak seçiliyor. */
+  data class Stations(val timetable: Timetable) : ScanState
 }
 
 data class AppState(
@@ -60,6 +70,10 @@ data class AppState(
   /** Trenden kaç dakika önce haber verileceği. */
   val reminderLead: Int = DEFAULT_LEAD,
   val hasAiKey: Boolean = false,
+  /** PDF'ten okunan hat. Yüklüyse yeni durak PDF seçmeden eklenebilir. */
+  val timetable: Timetable = Timetable(),
+  /** Yönlerde inilecek duraklar, [Route.id] ile. */
+  val destinations: Map<String, String> = emptyMap(),
   val scan: ScanState = ScanState.Idle,
   /** Kayıttan sonra açılacak yön. */
   val openRouteId: String? = null,
@@ -68,6 +82,8 @@ data class AppState(
 class AppViewModel(application: Application) : AndroidViewModel(application) {
   private val store = routeStore(application)
   private val reader = PhotoReader(application)
+  private val pdfReader = PdfReader(application)
+  private val timetableStore = TimetableStore(application.filesDir.resolve("tarife.json"))
   private val keyStore = GeminiKeyStore(application)
   /** Testte sahte sunucuya bağlanır. */
   internal var gemini = GeminiClient()
@@ -76,9 +92,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
   private var beforeReading: ScanState.Review? = null
   private val limitsStore = LimitsStore(application)
   private val walkStore = WalkStore(application)
+  private val destinationStore = DestinationStore(application)
   private val reminderStore = ReminderStore(application)
   private val colorStore = StationColorStore(application)
-  private val _state = MutableStateFlow(savedRoutes(application).let { AppState(routes = it, stationColors = colorStore.colorsFor(it), limits = limitsStore.load(), walks = walkStore.load(), hasAiKey = keyStore.load() != null) })
+  private val _state = MutableStateFlow(savedRoutes(application).let { AppState(routes = it, stationColors = colorStore.colorsFor(it), limits = limitsStore.load(), walks = walkStore.load(), hasAiKey = keyStore.load() != null, timetable = timetableStore.load(), destinations = destinationStore.load()) })
   val state: StateFlow<AppState> = _state.asStateFlow()
 
   fun scan(photo: Uri) {
@@ -88,6 +105,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       if (directions.isEmpty()) throw ScanException(ScanProblem.NoTimes)
       ScanState.Review(listOf(ScannedTable(directions)))
     }
+  }
+
+  /** Dosyaların hepsi okunmadan hiçbir şey değişmez; biri tanınmazsa eski tarife olduğu gibi kalır. */
+  fun importPdfs(files: List<Uri>) {
+    if (files.isEmpty()) return
+    photo = null
+    startReading(ScanState.Reading()) {
+      val new = files.fold(Timetable()) { read, file -> read + pdfReader.read(file) }
+      val all = _state.value.timetable + new
+      timetableStore.save(all)
+      changeRoutes { it.withTimetable(new) }
+      _state.update { it.copy(timetable = all) }
+      ScanState.Stations(all)
+    }
+  }
+
+  /** Kayıtlı tarifeden durak seçtirir. */
+  fun chooseStation() = _state.update { if (it.timetable.isEmpty) it else it.copy(scan = ScanState.Stations(it.timetable)) }
+
+  fun setDestination(routeId: String, station: String?) {
+    destinationStore.save(routeId, station)
+    _state.update { it.copy(destinations = destinationStore.load()) }
+  }
+
+  fun addStation(station: String) {
+    val timetable = (_state.value.scan as? ScanState.Stations)?.timetable ?: return
+    val new = timetable.routesFor(station, _state.value.routes)
+    changeRoutes { it.withUpdated(new) }
+    _state.update { it.copy(scan = ScanState.Idle, openRouteId = new.firstOrNull()?.id) }
   }
 
   /** Son fotoğrafı Gemini'ye gönderir. [newKey] verilmişse önce o kaydedilir. */
@@ -114,7 +160,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
       else -> null
     }
 
-  private fun startReading(reading: ScanState.Reading, previous: ScanState.Review? = null, read: suspend () -> ScanState.Review) {
+  private fun startReading(reading: ScanState.Reading, previous: ScanState.Review? = null, read: suspend () -> ScanState) {
     job?.cancel()
     beforeReading = previous
     _state.update { it.copy(scan = reading) }
@@ -126,7 +172,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
-            Log.w("SonrakiTren", "Fotoğraf okunamadı", e)
+            Log.w("SonrakiTren", "Tarife okunamadı", e)
             ScanState.Failed((e as? ScanException)?.problem ?: ScanProblem.Unreadable, previous)
           }
         _state.update { it.copy(scan = result) }
@@ -163,6 +209,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val walks = _state.value.walks
     if (new.stationKey !in walks) walks[old.stationKey]?.let { setWalk(new.stationKey, it) }
     colorStore.rename(old.stationKey, new.stationKey)
+    if (new.id != old.id) {
+      _state.value.destinations[old.id]?.let { setDestination(new.id, it) }
+      setDestination(old.id, null)
+    }
     changeRoutes { routes -> routes.map { if (it.id == old.id) new else it } }
   }
 
