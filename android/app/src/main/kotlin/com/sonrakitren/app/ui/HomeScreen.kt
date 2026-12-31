@@ -58,6 +58,7 @@ import com.sonrakitren.app.reminder.LeadRange
 import com.sonrakitren.app.scan.ScanProblem
 import com.sonrakitren.app.schedule.Board
 import com.sonrakitren.app.schedule.ColorLimits
+import com.sonrakitren.app.schedule.Days
 import com.sonrakitren.app.schedule.Route
 import com.sonrakitren.app.schedule.WalkRange
 import com.sonrakitren.app.schedule.forWalk
@@ -73,6 +74,10 @@ fun HomeScreen(
   scan: ScanState,
   onTakePhoto: () -> Unit,
   onPickPhoto: () -> Unit,
+  onPickPdfs: () -> Unit,
+  loadedDays: Days?,
+  onChooseStation: () -> Unit,
+  onPlanTrip: () -> Unit,
   onShowTour: () -> Unit,
   onTryAi: () -> Unit,
   onCancelReading: () -> Unit,
@@ -127,14 +132,14 @@ fun HomeScreen(
       } else {
         val failed = scan as? ScanState.Failed
         Text(
-          failed?.problem?.advice() ?: "Tren saatleri tabelasının fotoğrafını ekle, her yön için bir ekran hazırlansın.",
+          failed?.problem?.advice() ?: "Tren saatleri tabelasının fotoğrafını ya da TCDD'nin tarife PDF'lerini ekle, her yön için bir ekran hazırlansın.",
           style = SignText,
           color = if (failed != null) SignColors.Red else SignColors.Navy,
           fontSize = 18.sp,
           lineHeight = 25.sp,
         )
         Spacer(Modifier.height(20.dp))
-        if (failed != null && failed.problem != ScanProblem.Unreadable) {
+        if (failed != null && failed.problem != ScanProblem.Unreadable && failed.problem != ScanProblem.BadPdf) {
           val label =
             when (failed.problem) {
               ScanProblem.NoTimes -> "Yapay zekâ ile dene"
@@ -150,6 +155,14 @@ fun HomeScreen(
         BigButton("Fotoğraf çek", R.drawable.ic_camera, main = true, onTakePhoto)
         Spacer(Modifier.height(10.dp))
         BigButton("Galeriden seç", R.drawable.ic_gallery, main = false, onPickPhoto)
+        Spacer(Modifier.height(10.dp))
+        BigButton(pdfButtonLabel(loadedDays), R.drawable.ic_pdf, main = false, onPickPdfs)
+        if (loadedDays != null) {
+          Explanation(loadedPdfs(loadedDays), Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
+          BigButton("Tarifeden durak seç", R.drawable.ic_pdf, main = false, onChooseStation)
+          Spacer(Modifier.height(10.dp))
+          BigButton("Yetişmem gerek", R.drawable.ic_clock, main = false, onPlanTrip)
+        }
         Spacer(Modifier.height(10.dp))
         BigButton("Nasıl kullanılır?", R.drawable.ic_help, main = false, onShowTour)
       }
@@ -237,6 +250,7 @@ private fun ScanProblem.advice(): String =
   when (this) {
     ScanProblem.NoTimes -> "Bu fotoğrafta saat bulunamadı. Tabelayı daha yakından ve düz çekip tekrar dene."
     ScanProblem.Unreadable -> "Fotoğraf açılamadı. Başka bir fotoğraf dene."
+    ScanProblem.BadPdf -> "Bu PDF'teki tablo tanınmadı. TCDD Taşımacılık'ın Başkentray hafta içi ya da hafta sonu tarifesini seç. Kayıtlı saatlerin değişmedi."
     ScanProblem.BadKey -> "Google bu Gemini anahtarını kabul etmedi. Anahtarı kontrol edip yeniden gir."
     ScanProblem.Quota -> "Gemini'nin ücretsiz kullanım sınırı doldu. Biraz sonra ya da yarın yeniden dene."
     ScanProblem.Busy -> "Gemini şu anda yanıt vermiyor. Birkaç dakika sonra yeniden dene."

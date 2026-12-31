@@ -24,7 +24,9 @@ Uygulama, Ankara'daki Sincan–Kayaş banliyö hattının tabelaları temel alı
 ## Özellikler
 
 - **Fotoğraftan tarife.** Tek fotoğraftan iki yönü de okur; eğik, yan duran ve kırpılmış fotoğraflar dahil. Kaydetmeden önce saatleri kontrol edersin.
+- **PDF'ten tarife.** TCDD'nin Başkentray hafta içi ve hafta sonu PDF'lerini birlikte seç, sonra durağını seç. Yeni PDF yüklenince kayıtlı durakların saatleri de yenilenir.
 - **Bir bakışta geri sayım.** Yeşil, sarı ve kırmızı, acele etmen gerekip gerekmediğini gösterir. Sınırlar değiştirilebilir.
+- **Varış saati.** İneceğin durağı seç, her trenin oraya kaçta vardığını gör. "Yetişmem gerek" ekranı da belli bir saat için en geç hangi trene bineceğini söyler. İkisi de PDF tarifesi ister.
 - **Yürüme süresi.** Durağa kaç dakikada vardığını ayarlarsan o durağın renkleri buna göre değişir.
 - **Genel bakış paneli.** Aşağı çekince bütün yönler bir arada görünür. Dokununca açılır, basılı tutup sürükleyince sırası değişir.
 - **Ana ekran widget'ı.** Telefonu uyandırmadan her dakika yenilenir.
@@ -44,16 +46,20 @@ Geliştirmede kullanılan fotoğrafta 146 seferin 6'sı net okunamadı. Bu adım
 
 Tanınmayan düzenler için isteğe bağlı bir Gemini desteği var. Yalnızca dokununca çalışır ve kendi API anahtarını ister.
 
+## PDF okuma nasıl çalışıyor?
+
+PDF'te yazı hazır durduğu için tahmin yapılmaz. PdfBox-Android kelimeleri yerleriyle verir, [`PdfTimetableParser`](android/app/src/main/kotlin/com/sonrakitren/app/scan/PdfTimetableParser.kt) satırları duraklara, sütunları trenlere ayırır. Eksik hücre, farklı durak listesi ya da geri giden saat varsa dosya hiç kaydedilmez. Sonuç telefonda `tarife.json` olarak saklanır; başka durak eklemek için PDF yeniden gerekmez.
+
 ## Gizlilik
 
 - Hesap ya da uygulamaya ait bir sunucu yok. Tarifeler telefonda saklanır.
-- Fotoğraflar telefonda okunur. Yalnızca Gemini desteğini seçersen Google'a gönderilir; öncesinde yeniden kaydedildiği için konum bilgisi silinir.
+- Fotoğraflar ve PDF'ler telefonda okunur. Yalnızca Gemini desteğini seçersen Google'a gönderilir; öncesinde yeniden kaydedildiği için konum bilgisi silinir.
 - Gemini anahtarı uygulamanın kendi alanında durur ve yedeklere girmez.
 - ML Kit, Google'a kullanım istatistiği gönderebilir.
 
 ## Kullanılan teknolojiler
 
-Kotlin, Jetpack Compose, ML Kit Text Recognition, RemoteViews (widget), AlarmManager (hatırlatma), Gradle ve R8.
+Kotlin, Jetpack Compose, ML Kit Text Recognition, PdfBox-Android, RemoteViews (widget), AlarmManager (hatırlatma), Gradle ve R8.
 
 ## Derleme ve çalıştırma
 
@@ -88,10 +94,11 @@ android/app/src/
 
 ## Bilinen sınırlar
 
-- Uygulama, fotoğrafını çektiğin tarifeyi gösterir. Tarife değişirse yeni fotoğraf çekmek gerekir.
+- Uygulama, eklediğin tarifeyi gösterir. Tarife değişirse yeni fotoğraf çekmek ya da yeni PDF yüklemek gerekir.
+- PDF okuma yalnız TCDD'nin Başkentray tablosunun düzenini tanır.
 - Resmî tatilleri bilmez.
 - Saatin yanına yalnızca dakikaları yazan tabelalar telefonda okunamaz.
-- Yalnızca Android 16'da, bir Galaxy S22 Ultra'da ve emülatörde denendi.
+- Android 16'da bir Galaxy S22 Ultra'da ve emülatörde, Android 12'de bir OPPO Reno4 Lite'ta denendi.
 
 ## Lisans
 

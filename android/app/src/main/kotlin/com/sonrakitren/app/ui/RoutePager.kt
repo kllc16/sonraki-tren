@@ -77,8 +77,11 @@ import com.sonrakitren.app.reminder.Reminder
 import com.sonrakitren.app.schedule.ColorLimits
 import com.sonrakitren.app.schedule.Departure
 import com.sonrakitren.app.schedule.Route
+import com.sonrakitren.app.schedule.Timetable
 import com.sonrakitren.app.schedule.approachAt
+import com.sonrakitren.app.schedule.arrivalsOf
 import com.sonrakitren.app.schedule.boardAt
+import com.sonrakitren.app.schedule.destinationsOf
 import com.sonrakitren.app.schedule.forWalk
 import com.sonrakitren.app.schedule.stationKey
 import java.time.LocalDateTime
@@ -106,6 +109,10 @@ fun RoutePager(
   reminders: Set<Reminder> = emptySet(),
   reminderLead: Int = DEFAULT_LEAD,
   onToggleReminder: (Reminder) -> Unit = {},
+  timetable: Timetable = Timetable(),
+  /** Yönlerde inilecek duraklar, [Route.id] ile. */
+  destinations: Map<String, String> = emptyMap(),
+  onPickDestination: (Route) -> Unit = {},
   initialRouteId: String? = null,
   openRouteId: String? = null,
   onRouteOpened: () -> Unit = {},
@@ -234,7 +241,7 @@ fun RoutePager(
         if (page == 0) {
           home(homeScroll) { route -> scope.launch { pager.animateScrollToPage(pageOf(route.id)) } }
         } else {
-          RoutePage(routes[page - 1], now, limitsFor(routes[page - 1]), colorOf(routes[page - 1]), reminders, reminderLead, onToggleReminder)
+          RoutePage(routes[page - 1], now, limitsFor(routes[page - 1]), colorOf(routes[page - 1]), reminders, reminderLead, timetable, destinations[routes[page - 1].id], onPickDestination, onToggleReminder)
         }
       }
     }
@@ -254,7 +261,7 @@ fun RoutePager(
           } else {
             routes.find { it.id == id }?.let { route ->
               OverviewItem(route.station, "${route.direction} yönü", colorOf(route), "${route.direction} yönü, ${route.station}") {
-                RoutePage(route, now, limitsFor(route), colorOf(route), reminders, reminderLead)
+                RoutePage(route, now, limitsFor(route), colorOf(route), reminders, reminderLead, timetable, destinations[route.id])
               }
             }
           }
@@ -302,12 +309,19 @@ private fun RoutePage(
   stationColor: Color,
   reminders: Set<Reminder>,
   reminderLead: Int,
+  timetable: Timetable,
+  destination: String?,
+  onPickDestination: (Route) -> Unit = {},
   onToggleReminder: (Reminder) -> Unit = {},
 ) {
   // Saat her saniye yenilenir ama yazılar yalnız dakika değişince; ekran arada baştan kurulmaz.
   val latestNow by rememberUpdatedState(now)
   val minute by remember { derivedStateOf { latestNow().truncatedTo(ChronoUnit.MINUTES) } }
   val board = remember(route, limits, minute) { route.boardAt(minute.dayOfWeek, minute.hour * 60 + minute.minute, limits) }
+  val reachable = remember(route, timetable) { timetable.destinationsOf(route) }
+  // Yeni tarifede kalmayan durak seçili sayılmaz.
+  val stop = destination?.takeIf { it in reachable }
+  val arrivals = remember(route, timetable, stop, board.table) { if (stop == null) emptyMap() else timetable.arrivalsOf(route, stop, board.table) }
   fun reminderFor(train: Departure) = Reminder(route.id, minute.plusMinutes(train.minutesUntil.toLong()))
   RouteScreen(
     station = route.station,
@@ -324,6 +338,9 @@ private fun RoutePage(
     },
     onBell = { train -> onToggleReminder(reminderFor(train)) },
     stationColor = stationColor,
+    destination = stop,
+    arrivals = arrivals,
+    onDestination = if (reachable.isEmpty()) null else ({ onPickDestination(route) }),
   )
 }
 

@@ -297,7 +297,15 @@ internal fun typedMinuteOfDay(text: String): Int? {
 }
 
 @Composable
-private fun TimeDialog(time: SolvedTime?, onDone: (Int) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun TimeDialog(
+  time: SolvedTime?,
+  onDone: (Int) -> Unit,
+  onDelete: (() -> Unit)?,
+  onDismiss: () -> Unit,
+  title: String = if (time == null) "Saat ekle" else "Saati düzelt",
+  label: String = "Kalkış saati",
+  action: String = if (time == null) "Ekle" else "Düzelt",
+) {
   // Açılınca eski saat seçili gelir; dört rakam yazmak yeter.
   var typed by remember {
     val text = time?.let { formatTime(it.minuteOfDay) }.orEmpty()
@@ -310,7 +318,7 @@ private fun TimeDialog(time: SolvedTime?, onDone: (Int) -> Unit, onDelete: () ->
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (time == null) "Saat ekle" else "Saati düzelt") },
+    title = { Text(title) },
     text = {
       OutlinedTextField(
         value = typed,
@@ -318,7 +326,7 @@ private fun TimeDialog(time: SolvedTime?, onDone: (Int) -> Unit, onDelete: () ->
           val text = formatTyped(new.text)
           typed = if (text == new.text) new else TextFieldValue(text, TextRange(text.length))
         },
-        label = { Text("Kalkış saati") },
+        label = { Text(label) },
         placeholder = { Text("Örneğin 18:46", fontSize = 24.sp) },
         supportingText = { Text(if (impossible) "Böyle bir saat yok." else "Dört rakam yaz: 1846") },
         isError = impossible,
@@ -330,11 +338,11 @@ private fun TimeDialog(time: SolvedTime?, onDone: (Int) -> Unit, onDelete: () ->
       )
     },
     confirmButton = {
-      TextButton({ minuteOfDay?.let(onDone) }, enabled = minuteOfDay != null) { Text(if (time == null) "Ekle" else "Düzelt") }
+      TextButton({ minuteOfDay?.let(onDone) }, enabled = minuteOfDay != null) { Text(action) }
     },
     dismissButton = {
       Row {
-        if (time != null) {
+        if (time != null && onDelete != null) {
           TextButton(onDelete, colors = ButtonDefaults.textButtonColors(contentColor = SignColors.Red)) { Text("Sil") }
         }
         TextButton(onDismiss) { Text("Vazgeç") }

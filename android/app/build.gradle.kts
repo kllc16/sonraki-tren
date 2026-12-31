@@ -71,6 +71,9 @@ dependencies {
   // Fotoğraftan yazı okuma; model uygulamanın içinde gelir, internet istemez
   implementation(libs.mlkit.text.recognition)
 
+  // Tarife PDF'inden yazı okuma; Android'in kendi okuyucusu eski sürümlerde yazı vermez
+  implementation(libs.pdfbox.android)
+
   // Compose
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
